@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capybara Clicker</title>
+<link rel="icon" href="image.png">
+<style>
+  :root {
+    --blue: #1e9bd7;
+    --blue-deep: #1272a8;
+    --ink: #1b1b1b;
+    --cream: #f6ecd2;
+    --cream-2: #e6d5ac;
+    --green: #c3e6a0;
+    --green-2: #d7f3b8;
+    --gold: #ffd23f;
+    --panel-shadow: 4px 4px 0 var(--ink);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: 'Arial Black', 'Segoe UI', Arial, sans-serif;
+    color: var(--ink);
+    background-color: var(--blue);
+    background-image:
+      radial-gradient(#ffffff22 2px, transparent 2px),
+      linear-gradient(180deg, #27a9e4 0%, #1e9bd7 55%, #1788bd 100%);
+    background-size: 28px 28px, 100% 100%;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  button { font-family: inherit; }
+
+  .game {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ============ LEFT PANE ============ */
+  .left-pane {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .score-card {
+    position: absolute;
+    top: 16px;
+    left: 18px;
+    z-index: 6;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 10px 16px 10px 12px;
+    background: var(--cream);
+    border: 3px solid var(--ink);
+    border-radius: 16px;
+    box-shadow: var(--panel-shadow);
+  }
+  .score-capy {
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+    filter: drop-shadow(2px 2px 0 rgba(0,0,0,.35));
+  }
+  .score {
+    font-size: 2.6rem;
+    line-height: 1;
+    letter-spacing: -.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-label {
+    font-size: .72rem;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    opacity: .6;
+    margin-top: -2px;
+  }
+  .score-meta {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 18px;
+    margin-top: 6px;
+    padding-top: 7px;
+    border-top: 2px dashed rgba(0,0,0,.18);
+  }
+  .meta span {
+    display: block;
+    font-size: .62rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    opacity: .55;
+  }
+  .meta b {
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats {
+    position: absolute;
+    bottom: 14px;
+    left: 18px;
+    z-index: 5;
+    display: flex;
+    gap: 14px;
+    padding: 8px 14px;
+    background: rgba(15, 60, 85, .38);
+    border: 2px solid rgba(255,255,255,.28);
+    border-radius: 12px;
+    backdrop-filter: blur(4px);
+    color: #fff;
+  }
+  .stats div { display: flex; flex-direction: column; }
+  .stats span {
+    font-size: .58rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    opacity: .75;
+  }
+  .stats b { font-size: .95rem; font-variant-numeric: tabular-nums; }
+
+  .capy-stage {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 0;
+  }
+
+  .sunburst {
+    position: absolute;
+    width: 620px;
+    height: 620px;
+    max-width: 92vmin;
+    max-height: 92vmin;
+    border-radius: 50%;
+    background: repeating-conic-gradient(from 0deg, #fff700 0deg 4deg, #ffe600 4deg 8deg);
+    mask-image: radial-gradient(circle, #000 0%, #000 34%, transparent 70%);
+    -webkit-mask-image: radial-gradient(circle, #000 0%, #000 34%, transparent 70%);
+    opacity: .85;
+    z-index: 0;
+    animation: spin 28s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .big-capy {
+    width: 320px;
+    max-width: 52vw;
+    max-height: 52vh;
+    position: relative;
+    z-index: 2;
+    cursor: pointer;
+    filter: drop-shadow(6px 6px 0 rgba(0,0,0,.55));
+    transform-origin: 50% 88%;
+    will-change: transform;
+    -webkit-user-drag: none;
+  }
+  .big-capy:active { transform: scale(.94); }
+  .big-capy.pop { animation: capyPop .22s cubic-bezier(.2, 1.8, .4, 1); }
+  @keyframes capyPop {
+    0% { transform: scale(.9) translateY(4px); }
+    60% { transform: scale(1.06) translateY(-6px); }
+    100% { transform: scale(1) translateY(0); }
+  }
+
+  .hint {
+    position: absolute;
+    bottom: 14px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #fff;
+    font-size: .95rem;
+    letter-spacing: 1px;
+    text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+    opacity: .8;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .fx-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 7;
+  }
+  .float-num {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 1.7rem;
+    color: #fff;
+    text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
+    animation: floatUp .95s ease-out forwards;
+    will-change: transform, opacity;
+    font-variant-numeric: tabular-nums;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(.8); }
+    20% { transform: translate(-50%, -80%) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -230%) scale(1); }
+  }
+
+  .particle {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 1.1rem;
+    animation: particleFly .7s ease-out forwards;
+    will-change: transform, opacity;
+  }
+  @keyframes particleFly {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2) rotate(160deg); }
+  }
+
+  .golden-capy {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    z-index: 8;
+    animation: goldenIn .4s cubic-bezier(.2, 1.7, .4, 1), goldenBob 1.8s ease-in-out .4s infinite;
+    filter: drop-shadow(0 0 14px #ffd23f) drop-shadow(0 0 30px #ffab00);
+  }
+  .golden-capy img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: sepia(1) saturate(6) hue-rotate(-14deg) brightness(1.2);
+    -webkit-user-drag: none;
+  }
+  @keyframes goldenIn {
+    0% { transform: scale(0) rotate(-40deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  @keyframes goldenBob {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-10px) scale(1.06); }
+  }
+
+  .toasts {
+    position: absolute;
+    bottom: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    z-index: 9;
+    pointer-events: none;
+    width: min(90%, 460px);
+  }
+  .toast {
+    padding: 10px 18px;
+    background: var(--cream);
+    border: 3px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--ink);
+    font-size: .95rem;
+    text-align: center;
+    animation: toastIn .25s ease-out;
+  }
+  .toast.achievement { background: var(--gold); }
+  .toast.golden { background: #ffe9a8; }
+  .toast.out { animation: toastOut .3s ease-in forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(12px) scale(.9); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(-10px) scale(.95); } }
+
+  /* ============ RIGHT PANE ============ */
+  .right-pane {
+    width: 408px;
+    flex: none;
+    padding: 12px 12px 12px 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 4;
+  }
+
+  .shop-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--cream);
+    border: 3px solid var(--ink);
+    border-radius: 18px;
+    box-shadow: var(--panel-shadow);
+    overflow: hidden;
+  }
+
+  .shop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 3px solid var(--ink);
+    background: var(--cream-2);
+  }
+  .shop-title { font-size: 1.25rem; letter-spacing: .5px; }
+
+  .buy-toggle { display: flex; gap: 5px; }
+  .buy-toggle button {
+    min-width: 42px;
+    padding: 5px 7px;
+    font-size: .8rem;
+    font-weight: bold;
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 var(--ink);
+    transition: transform .08s, background .12s;
+  }
+  .buy-toggle button:hover { background: #fff8e2; }
+  .buy-toggle button.active { background: var(--gold); transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+
+  .shop-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 10px 14px;
+    scrollbar-width: thin;
+  }
+  .shop-scroll::-webkit-scrollbar { width: 10px; }
+  .shop-scroll::-webkit-scrollbar-thumb {
+    background: #c2b391;
+    border-radius: 6px;
+    border: 2px solid var(--cream);
+  }
+
+  .section-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: .72rem;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    opacity: .6;
+    margin: 14px 2px 8px;
+  }
+  .section-title:first-child { margin-top: 2px; }
+
+  .upgrade-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    text-align: left;
+    color: var(--ink);
+    background: #fffaf0;
+    border: 3px solid var(--ink);
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--ink);
+    cursor: pointer;
+    transition: transform .07s, background .15s, box-shadow .07s;
+  }
+  .upgrade-row:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); background: #fffdf7; }
+  .upgrade-row:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .upgrade-row.affordable { background: var(--green); }
+  .upgrade-row.affordable:hover { background: var(--green-2); }
+  .upgrade-row.maxed { opacity: .55; cursor: default; }
+  .upgrade-row.shake { animation: shake .3s; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
+  }
+
+  .u-icon {
+    width: 46px;
+    flex: none;
+    font-size: 1.9rem;
+    text-align: center;
+    line-height: 1;
+    filter: drop-shadow(1px 1px 0 rgba(0,0,0,.35));
+  }
+  .u-main { flex: 1; min-width: 0; }
+  .u-name {
+    font-size: 1rem;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .u-sub {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-weight: 600;
+    font-size: .72rem;
+    opacity: .62;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .u-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    flex: none;
+  }
+  .u-price {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: .92rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .u-price img { width: 18px; height: 18px; object-fit: contain; }
+  .u-owned {
+    font-size: .72rem;
+    padding: 1px 7px;
+    background: rgba(0,0,0,.1);
+    border-radius: 99px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .ach {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 7px 3px;
+    background: #e9e1cf;
+    border: 2px solid rgba(0,0,0,.18);
+    border-radius: 10px;
+    opacity: .38;
+    filter: grayscale(1);
+    transition: opacity .2s, filter .2s, transform .2s;
+  }
+  .ach.on {
+    opacity: 1;
+    filter: none;
+    background: #fff3c4;
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0 rgba(0,0,0,.5);
+  }
+  .ach-icon { font-size: 1.15rem; line-height: 1; }
+  .ach-name {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-weight: 700;
+    font-size: .54rem;
+    text-align: center;
+    line-height: 1.1;
+    letter-spacing: .2px;
+  }
+
+  .prestige-card {
+    margin-top: 16px;
+    padding: 12px;
+    background: linear-gradient(160deg, #2b2b2b, #111);
+    border: 3px solid var(--ink);
+    border-radius: 14px;
+    box-shadow: 3px 3px 0 rgba(0,0,0,.45);
+    color: #fff;
+  }
+  .prestige-title { color: var(--gold); font-size: 1.05rem; letter-spacing: .5px; }
+  .prestige-text {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-weight: 600;
+    font-size: .74rem;
+    opacity: .8;
+    margin: 4px 0 10px;
+    line-height: 1.35;
+  }
+  .prestige-btn {
+    width: 100%;
+    padding: 9px;
+    font-size: .95rem;
+    font-weight: bold;
+    color: var(--ink);
+    background: var(--gold);
+    border: 3px solid var(--ink);
+    border-radius: 10px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 rgba(0,0,0,.5);
+  }
+  .prestige-btn:disabled {
+    background: #5a5a5a;
+    color: #cfcfcf;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .shop-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-top: 3px solid var(--ink);
+    background: var(--cream-2);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-weight: 700;
+    font-size: .72rem;
+  }
+  .shop-foot button {
+    padding: 5px 9px;
+    font-size: .9rem;
+    background: #fff;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 2px 2px 0 var(--ink);
+  }
+  .shop-foot button:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--ink); }
+  .save-status { margin-left: auto; opacity: .55; }
+
+  /* ============ RESPONSIVE ============ */
+  @media (max-width: 880px), (max-height: 620px) {
+    body { overflow: auto; }
+    .game { flex-direction: column; height: auto; min-height: 100vh; }
+    .left-pane { min-height: 58vh; }
+    .right-pane { width: 100%; padding: 0 10px 10px; height: 62vh; }
+    .big-capy { width: 240px; max-height: 34vh; }
+    .score-card { transform: scale(.9); transform-origin: top left; }
+    .stats { display: none; }
+    .toasts { bottom: 14px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sunburst { animation: none; }
+    .big-capy.pop, .golden-capy, .particle, .float-num { animation-duration: .01s !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="game">
+    <!-- LEFT: the clickable capybara -->
+    <div class="left-pane" id="leftPane">
+      <div class="score-card">
+        <img src="image.png" alt="" class="score-capy">
+        <div>
+          <div class="score" id="score">0</div>
+          <div class="score-label">capybaras</div>
+        </div>
+        <div class="score-meta">
+          <div class="meta"><span>CPS</span><b id="cps">0</b></div>
+          <div class="meta"><span>Per click</span><b id="clickPower">+1</b></div>
+        </div>
+      </div>
+
+      <div class="capy-stage">
+        <div class="sunburst"></div>
+        <img src="image.png" alt="Click the capybara" class="big-capy" id="capybara" draggable="false">
+        <div class="hint">Click the capybara or press Space</div>
+      </div>
+
+      <div class="stats">
+        <div><span>Clicks</span><b id="statClicks">0</b></div>
+        <div><span>Earned</span><b id="statEarned">0</b></div>
+        <div><span>Ascensions</span><b id="statAsc">0</b></div>
+        <div><span>Golden</span><b id="statGolden">0</b></div>
+      </div>
+
+      <div class="fx-layer" id="fxLayer"></div>
+      <div class="toasts" id="toasts"></div>
+    </div>
+
+    <!-- RIGHT: shop -->
+    <aside class="right-pane">
+      <div class="shop-panel">
+        <div class="shop-head">
+          <div class="shop-title">Shop</div>
+          <div class="buy-toggle" id="buyToggle">
+            <button data-buy="1" class="active">x1</button>
+            <button data-buy="10">x10</button>
+            <button data-buy="100">x100</button>
+            <button data-buy="max">Max</button>
+          </div>
+        </div>
+
+        <div class="shop-scroll">
+          <div class="section-title"><span>Capybara Crew</span><span>per second</span></div>
+          <div id="genList"></div>
+
+          <div class="section-title"><span>Paws</span><span>click power</span></div>
+          <div id="pawList"></div>
+
+          <div class="section-title"><span>Achievements</span><span id="achCount">0/12</span></div>
+          <div class="ach-grid" id="achGrid"></div>
+
+          <div class="prestige-card">
+            <div class="prestige-title">✨ Ascend</div>
+            <div class="prestige-text">
+              Reset your capybaras, crew and paws for golden capybaras.
+              Each golden capybara gives <b>+10%</b> to everything, permanently.
+            </div>
+            <button class="prestige-btn" id="prestigeBtn">Ascend</button>
+          </div>
+        </div>
+
+        <div class="shop-foot">
+          <button id="soundBtn" title="Toggle sound">🔊</button>
+          <button id="resetBtn" title="Wipe your save">Reset</button>
+          <span class="save-status" id="saveStatus">Saved</span>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- constants
+  var SAVE_KEY = 'capybaraClicker.v2';
+  var LEGACY_KEY = 'capybaraClickerState';
+
+  var GENS = [
+    { id: 'g1', icon: '🐹', name: 'Baby Capybara',   base: 25,       cps: 1,     scale: 1.15 },
+    { id: 'g2', icon: '⛏️', name: 'Capybara Miner',  base: 150,      cps: 6,     scale: 1.15 },
+    { id: 'g3', icon: '🛢️', name: 'Oil Rig',         base: 1200,     cps: 30,    scale: 1.15 },
+    { id: 'g4', icon: '✋', name: 'High Five Squad',  base: 10000,    cps: 150,   scale: 1.15 },
+    { id: 'g5', icon: '🏭', name: 'Capybara Factory', base: 85000,    cps: 800,   scale: 1.15 },
+    { id: 'g6', icon: '🚀', name: 'Capybara Rocket',  base: 750000,   cps: 4500,  scale: 1.15 },
+    { id: 'g7', icon: '🌌', name: 'Capybara Universe',base: 8000000,  cps: 28000, scale: 1.15 }
+  ];
+
+  var PAWS = [
+    { id: 'p1', icon: '👆', name: 'Pointy Paw',  base: 50,     scale: 1.5, add: 1,    desc: '+1 click power' },
+    { id: 'p2', icon: '💪', name: 'Iron Paw',    base: 5000,   scale: 1.6, add: 25,   desc: '+25 click power' },
+    { id: 'p3', icon: '⚡', name: 'Thunder Paw', base: 100000, scale: 3.5, mult: 2,   max: 10, desc: '×2 click power' },
+    { id: 'p4', icon: '🧲', name: 'Paw Magnet',  base: 50000,  scale: 2.5, cpsPct: 0.01, max: 50, desc: '+1% of CPS per click' }
+  ];
+
+  var ACHIEVEMENTS = [
+    { id: 'click1',   icon: '👆', name: 'First Tap',       desc: 'Click the capybara once',       check: function (s) { return s.totalClicks >= 1; } },
+    { id: 'click100', icon: '💯', name: 'Hundred Taps',    desc: 'Click 100 times',               check: function (s) { return s.totalClicks >= 100; } },
+    { id: 'click1k',  icon: '🔥', name: 'Tap Master',      desc: 'Click 1,000 times',             check: function (s) { return s.totalClicks >= 1000; } },
+    { id: 'gen1',     icon: '🐹', name: 'Capybara Owner',  desc: 'Buy your first capybara',       check: function (s) { return totalGens(s) >= 1; } },
+    { id: 'gen25',    icon: '🏡', name: 'Capybara Ranch',  desc: 'Own 25 capybaras',              check: function (s) { return totalGens(s) >= 25; } },
+    { id: 'gen100',   icon: '🏙️', name: 'Capybara City',   desc: 'Own 100 capybaras',             check: function (s) { return totalGens(s) >= 100; } },
+    { id: 'earn1k',   icon: '💰', name: 'Pocket Money',    desc: 'Earn 1,000 capybaras',          check: function (s) { return s.totalEarned >= 1e3; } },
+    { id: 'earn1m',   icon: '💎', name: 'Millionaire',     desc: 'Earn 1,000,000 capybaras',      check: function (s) { return s.totalEarned >= 1e6; } },
+    { id: 'earn1b',   icon: '👑', name: 'Capybara King',   desc: 'Earn 1,000,000,000 capybaras',  check: function (s) { return s.totalEarned >= 1e9; } },
+    { id: 'cps10',    icon: '⚡', name: 'Warming Up',      desc: 'Reach 10 capybaras/sec',        check: function (s) { return getCps(s) >= 10; } },
+    { id: 'cps1k',    icon: '🌊', name: 'Flowing',         desc: 'Reach 1,000 capybaras/sec',     check: function (s) { return getCps(s) >= 1e3; } },
+    { id: 'golden',   icon: '✨', name: 'Golden Touch',    desc: 'Catch a golden capybara',       check: function (s) { return s.goldenCaught >= 1; } }
+  ];
+
+  var PRESTIGE_BASE = 1e7;
+  var OFFLINE_CAP_SECONDS = 4 * 3600;
+  var OFFLINE_RATE = 0.5;
+
+  // ---------------------------------------------------------------- helpers
+  function fmt(n) {
+    if (!isFinite(n)) return '∞';
+    n = Math.floor(n);
+    if (n < 1000) return String(n);
+    var units = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+    var u = -1, v = n;
+    while (v >= 1000 && u < units.length - 1) { v /= 1000; u++; }
+    var s = v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2);
+    if (parseFloat(s) >= 1000) {
+      v /= 1000; u++;
+      s = v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2);
+    }
+    if (s.indexOf('.') !== -1) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s + units[u];
+  }
+
+  function rand(min, max) { return min + Math.random() * (max - min); }
+
+  function totalGens(s) {
+    var t = 0;
+    for (var i = 0; i < GENS.length; i++) t += s.gens[GENS[i].id] || 0;
+    return t;
+  }
+
+  function unlockedCount(s) {
+    var t = 0;
+    for (var i = 0; i < ACHIEVEMENTS.length; i++) if (s.achievements[ACHIEVEMENTS[i].id]) t++;
+    return t;
+  }
+
+  function globalMult(s) {
+    s = s || state;
+    return (1 + 0.02 * unlockedCount(s)) * (1 + 0.1 * (s.golden || 0));
+  }
+
+  function getCps(s) {
+    s = s || state;
+    var c = 0;
+    for (var i = 0; i < GENS.length; i++) c += (s.gens[GENS[i].id] || 0) * GENS[i].cps;
+    return c * globalMult(s);
+  }
+
+  function getClickPower(s) {
+    s = s || state;
+    var add = 1, mult = 1;
+    for (var i = 0; i < PAWS.length; i++) {
+      var p = PAWS[i];
+      var lvl = s.paws[p.id] || 0;
+      if (p.add) add += p.add * lvl;
+      if (p.mult) mult *= Math.pow(p.mult, lvl);
+    }
+    var base = add * mult * globalMult(s);
+    var magnet = (s.paws.p4 || 0) * 0.01 * getCps(s);
+    return base + magnet;
+  }
+
+  function costOf(def, count) {
+    return Math.ceil(def.base * Math.pow(def.scale, count));
+  }
+
+  function bulkCost(def, owned, count) {
+    var maxLevel = def.max || Infinity;
+    var n = Math.min(count, maxLevel - owned);
+    if (n < 0) n = 0;
+    var total = 0;
+    for (var i = 0; i < n; i++) total += costOf(def, owned + i);
+    return { n: n, total: total };
+  }
+
+  function maxBuy(def, owned, money) {
+    var maxLevel = def.max || Infinity;
+    var total = 0, n = 0;
+    while (n < 2000 && owned + n < maxLevel) {
+      var c = costOf(def, owned + n);
+      if (total + c > money) break;
+      total += c; n++;
+    }
+    return { n: n, total: total };
+  }
+
+  function prestigeGain() {
+    if (state.runEarned < PRESTIGE_BASE) return 0;
+    return Math.floor(Math.pow(state.runEarned / PRESTIGE_BASE, 0.5));
+  }
+
+  // ---------------------------------------------------------------- state
+  function freshState() {
+    var s = {
+      capybaras: 0,
+      totalEarned: 0,
+      runEarned: 0,
+      totalClicks: 0,
+      gens: {},
+      paws: {},
+      achievements: {},
+      golden: 0,
+      goldenCaught: 0,
+      prestigeCount: 0,
+      sound: true,
+      lastSeen: Date.now()
+    };
+    GENS.forEach(function (g) { s.gens[g.id] = 0; });
+    PAWS.forEach(function (p) { s.paws[p.id] = 0; });
+    return s;
+  }
+
+  var state = freshState();
+
+  function load() {
+    var raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { raw = null; }
+
+    if (!raw) {
+      // Migrate a little progress from the original version if it exists.
+      try {
+        var old = localStorage.getItem(LEGACY_KEY);
+        if (old) {
+          var o = JSON.parse(old);
+          if (o && typeof o.capybaras === 'number' && o.capybaras > 0) {
+            state.capybaras = o.capybaras;
+            state.totalEarned = o.capybaras;
+            state.runEarned = o.capybaras;
+          }
+        }
+      } catch (e) { /* ignore */ }
+      return;
+    }
+
+    try {
+      var data = JSON.parse(raw);
+      var base = freshState();
+      Object.keys(base).forEach(function (k) {
+        if (data[k] !== undefined && data[k] !== null) {
+          if (k === 'gens' || k === 'paws' || k === 'achievements') {
+            if (typeof data[k] === 'object') base[k] = Object.assign(base[k], data[k]);
+          } else {
+            base[k] = data[k];
+          }
+        }
+      });
+      state = base;
+      GENS.forEach(function (g) { state.gens[g.id] = Number(state.gens[g.id]) || 0; });
+      PAWS.forEach(function (p) { state.paws[p.id] = Number(state.paws[p.id]) || 0; });
+    } catch (e) {
+      console.warn('Save could not be read, starting fresh.', e);
+    }
+  }
+
+  // ---------------------------------------------------------------- dom refs
+  var scoreEl = document.getElementById('score');
+  var cpsEl = document.getElementById('cps');
+  var clickPowerEl = document.getElementById('clickPower');
+  var capybaraEl = document.getElementById('capybara');
+  var genList = document.getElementById('genList');
+  var pawList = document.getElementById('pawList');
+  var achGrid = document.getElementById('achGrid');
+  var achCountEl = document.getElementById('achCount');
+  var fxLayer = document.getElementById('fxLayer');
+  var toastsEl = document.getElementById('toasts');
+  var leftPane = document.getElementById('leftPane');
+  var buyToggle = document.getElementById('buyToggle');
+  var prestigeBtn = document.getElementById('prestigeBtn');
+  var soundBtn = document.getElementById('soundBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var saveStatus = document.getElementById('saveStatus');
+  var statClicks = document.getElementById('statClicks');
+  var statEarned = document.getElementById('statEarned');
+  var statAsc = document.getElementById('statAsc');
+  var statGolden = document.getElementById('statGolden');
+
+  var rows = {};
+  var buyAmount = 1;
+  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------------------------------------------------------------- audio
+  var audioCtx = null;
+  function blip(freq, dur, type, vol) {
+    if (!state.sound) return;
+    try {
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.value = freq;
+      gain.gain.value = vol == null ? 0.035 : vol;
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.06));
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + (dur || 0.06));
+    } catch (e) { /* audio is optional */ }
+  }
+
+  // ---------------------------------------------------------------- toasts
+  function toast(msg, kind) {
+    var el = document.createElement('div');
+    el.className = 'toast' + (kind ? ' ' + kind : '');
+    el.textContent = msg;
+    toastsEl.appendChild(el);
+    while (toastsEl.children.length > 4) toastsEl.removeChild(toastsEl.firstChild);
+    setTimeout(function () { el.classList.add('out'); }, 2600);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3000);
+  }
+
+  // ---------------------------------------------------------------- effects
+  function spawnFloat(x, y, text) {
+    var el = document.createElement('div');
+    el.className = 'float-num';
+    el.textContent = text;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    fxLayer.appendChild(el);
+    el.addEventListener('animationend', function () { el.remove(); });
+  }
+
+  function spawnParticles(x, y) {
+    if (reducedMotion) return;
+    for (var i = 0; i < 6; i++) {
+      var p = document.createElement('div');
+      p.className = 'particle';
+      p.textContent = '🐹';
+      var a = Math.random() * Math.PI * 2;
+      var d = 40 + Math.random() * 70;
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      p.style.setProperty('--dx', Math.cos(a) * d + 'px');
+      p.style.setProperty('--dy', Math.sin(a) * d + 'px');
+      fxLayer.appendChild(p);
+      p.addEventListener('animationend', function () { this.remove(); });
+    }
+  }
+
+  // ---------------------------------------------------------------- actions
+  function doClick(x, y) {
+    var power = getClickPower();
+    state.capybaras += power;
+    state.totalEarned += power;
+    state.runEarned += power;
+    state.totalClicks += 1;
+
+    var rect = capybaraEl.getBoundingClientRect();
+    var px = (x == null) ? rect.left + rect.width / 2 : x;
+    var py = (y == null) ? rect.top + rect.height / 2 : y;
+
+    spawnFloat(px, py, '+' + fmt(power));
+    spawnParticles(px, py);
+    capybaraEl.classList.remove('pop');
+    void capybaraEl.offsetWidth;
+    capybaraEl.classList.add('pop');
+
+    blip(460 + Math.random() * 160, 0.05, 'square', 0.03);
+    updateNumbers();
+    scheduleSave();
+  }
+
+  function attemptBuy(kind, def) {
+    var store = kind === 'gen' ? state.gens : state.paws;
+    var owned = store[def.id] || 0;
+    var maxLevel = def.max || Infinity;
+
+    if (owned >= maxLevel) { shakeRow(def.id); return; }
+
+    var n, total;
+    if (buyAmount === 'max') {
+      var mb = maxBuy(def, owned, state.capybaras);
+      n = mb.n; total = mb.total;
+    } else {
+      var bc = bulkCost(def, owned, buyAmount);
+      n = bc.n; total = bc.total;
+    }
+
+    if (n <= 0 || state.capybaras < total) {
+      shakeRow(def.id);
+      blip(150, 0.05, 'sine', 0.02);
+      return;
+    }
+
+    state.capybaras -= total;
+    store[def.id] = owned + n;
+
+    blip(kind === 'gen' ? 300 : 420, 0.08, 'triangle', 0.04);
+    if (kind === 'paw') setTimeout(function () { blip(660, 0.06, 'sine', 0.03); }, 45);
+
+    updateNumbers();
+    scheduleSave();
+  }
+
+  function shakeRow(id) {
+    var r = rows[id];
+    if (!r) return;
+    r.el.classList.remove('shake');
+    void r.el.offsetWidth;
+    r.el.classList.add('shake');
+  }
+
+  function ascend() {
+    var gain = prestigeGain();
+    if (gain < 1) return;
+    var ok = window.confirm(
+      'Ascend for ' + gain + ' golden capybara' + (gain === 1 ? '' : 's') + '?\n\n' +
+      'This resets your capybaras, crew and paws. Achievements and golden capybaras stay.'
+    );
+    if (!ok) return;
+
+    state.golden += gain;
+    state.prestigeCount += 1;
+    state.capybaras = 0;
+    state.runEarned = 0;
+    GENS.forEach(function (g) { state.gens[g.id] = 0; });
+    PAWS.forEach(function (p) { state.paws[p.id] = 0; });
+
+    updateNumbers();
+    save();
+    toast('✨ Ascended! +' + fmt(gain) + ' golden capybara' + (gain === 1 ? '' : 's'), 'achievement');
+    blip(520, 0.12, 'sine', 0.05);
+    setTimeout(function () { blip(780, 0.16, 'sine', 0.05); }, 110);
+    setTimeout(function () { blip(1040, 0.22, 'sine', 0.05); }, 230);
+  }
+
+  // ---------------------------------------------------------------- golden capybara
+  var goldenEl = null;
+  var goldenTtl = 0;
+  var goldenCooldown = rand(45, 110);
+
+  function spawnGolden() {
+    if (goldenEl) return;
+    var rect = leftPane.getBoundingClientRect();
+    var el = document.createElement('button');
+    el.className = 'golden-capy';
+    el.setAttribute('aria-label', 'Golden capybara — click it!');
+    el.innerHTML = '<img src="image.png" alt="" draggable="false">';
+    el.style.left = rand(rect.width * 0.1, rect.width * 0.8) + 'px';
+    el.style.top = rand(rect.height * 0.15, rect.height * 0.7) + 'px';
+    el.addEventListener('click', function (e) {
+      e.stopPropagation();
+      catchGolden();
+    });
+    leftPane.appendChild(el);
+    goldenEl = el;
+    goldenTtl = 13;
+    blip(880, 0.1, 'sine', 0.04);
+  }
+
+  function removeGolden() {
+    if (!goldenEl) return;
+    if (goldenEl.parentNode) goldenEl.parentNode.removeChild(goldenEl);
+    goldenEl = null;
+    goldenTtl = 0;
+    goldenCooldown = rand(45, 110);
+  }
+
+  function catchGolden() {
+    var bonus = Math.max(getCps() * 30, 50) * rand(3, 9);
+    bonus = Math.floor(bonus);
+    state.capybaras += bonus;
+    state.totalEarned += bonus;
+    state.runEarned += bonus;
+    state.goldenCaught += 1;
+
+    var rect = goldenEl ? goldenEl.getBoundingClientRect() : null;
+    if (rect) spawnFloat(rect.left + rect.width / 2, rect.top + rect.height / 2, '+' + fmt(bonus));
+    removeGolden();
+
+    toast('✨ Golden capybara! +' + fmt(bonus), 'golden');
+    blip(660, 0.08, 'sine', 0.05);
+    setTimeout(function () { blip(990, 0.12, 'sine', 0.05); }, 80);
+    setTimeout(function () { blip(1320, 0.18, 'sine', 0.05); }, 170);
+
+    updateNumbers();
+    save();
+  }
+
+  // ---------------------------------------------------------------- shop building
+  function makeRow(kind, def) {
+    var btn = document.createElement('button');
+    btn.className = 'upgrade-row';
+    btn.type = 'button';
+    btn.dataset.id = def.id;
+    btn.dataset.kind = kind;
+    btn.title = def.name;
+
+    var sub = (kind === 'gen')
+      ? '+' + fmt(def.cps) + '/s each'
+      : def.desc;
+
+    btn.innerHTML =
+      '<div class="u-icon">' + def.icon + '</div>' +
+      '<div class="u-main">' +
+        '<div class="u-name">' + def.name + '</div>' +
+        '<div class="u-sub">' + sub + '</div>' +
+      '</div>' +
+      '<div class="u-right">' +
+        '<div class="u-price"><img src="image.png" alt=""><span>0</span></div>' +
+        '<div class="u-owned">×0</div>' +
+      '</div>';
+
+    btn.addEventListener('click', function () { attemptBuy(kind, def); });
+
+    rows[def.id] = {
+      el: btn,
+      price: btn.querySelector('.u-price span'),
+      owned: btn.querySelector('.u-owned'),
+      sub: btn.querySelector('.u-sub'),
+      kind: kind,
+      def: def
+    };
+    return btn;
+  }
+
+  function buildShop() {
+    genList.innerHTML = '';
+    pawList.innerHTML = '';
+    rows = {};
+    GENS.forEach(function (g) { genList.appendChild(makeRow('gen', g)); });
+    PAWS.forEach(function (p) { pawList.appendChild(makeRow('paw', p)); });
+  }
+
+  function buildAchGrid() {
+    achGrid.innerHTML = '';
+    ACHIEVEMENTS.forEach(function (a) {
+      var d = document.createElement('div');
+      d.className = 'ach' + (state.achievements[a.id] ? ' on' : '');
+      d.dataset.id = a.id;
+      d.title = a.name + ' — ' + a.desc;
+      d.innerHTML = '<span class="ach-icon">' + a.icon + '</span><span class="ach-name">' + a.name + '</span>';
+      achGrid.appendChild(d);
+    });
+  }
+
+  // ---------------------------------------------------------------- ui updates
+  function updateRow(r) {
+    var def = r.def;
+    var store = r.kind === 'gen' ? state.gens : state.paws;
+    var owned = store[def.id] || 0;
+    var maxLevel = def.max || Infinity;
+    var maxed = owned >= maxLevel;
+
+    r.el.classList.toggle('maxed', maxed);
+    r.el.classList.remove('affordable');
+
+    if (maxed) {
+      r.price.textContent = 'MAX';
+      r.owned.textContent = '×' + owned;
+      if (r.kind === 'paw') r.sub.textContent = def.desc + ' · Lv ' + owned;
+      return;
+    }
+
+    var price, count, affordable;
+    if (buyAmount === 'max') {
+      var mb = maxBuy(def, owned, state.capybaras);
+      count = mb.n;
+      if (count > 0) {
+        price = mb.total;
+        affordable = true;
+      } else {
+        price = costOf(def, owned);
+        affordable = false;
+      }
+    } else {
+      var bc = bulkCost(def, owned, buyAmount);
+      price = bc.total;
+      count = bc.n;
+      affordable = state.capybaras >= price;
+    }
+
+    r.price.textContent = fmt(price);
+    r.owned.textContent = '×' + owned + (count > 1 ? ' (+' + count + ')' : '');
+    if (r.kind === 'paw') r.sub.textContent = def.desc + ' · Lv ' + owned;
+    if (affordable) r.el.classList.add('affordable');
+  }
+
+  function updateNumbers() {
+    scoreEl.textContent = fmt(state.capybaras);
+    cpsEl.textContent = fmt(getCps());
+    clickPowerEl.textContent = '+' + fmt(getClickPower());
+    achCountEl.textContent = unlockedCount(state) + '/' + ACHIEVEMENTS.length;
+    statClicks.textContent = fmt(state.totalClicks);
+    statEarned.textContent = fmt(state.totalEarned);
+    statAsc.textContent = state.prestigeCount;
+    statGolden.textContent = state.golden;
+
+    for (var id in rows) {
+      if (Object.prototype.hasOwnProperty.call(rows, id)) updateRow(rows[id]);
+    }
+
+    var gain = prestigeGain();
+    if (gain < 1) {
+      prestigeBtn.disabled = true;
+      prestigeBtn.textContent = 'Ascend (need ' + fmt(PRESTIGE_BASE) + ' this run)';
+    } else {
+      prestigeBtn.disabled = false;
+      prestigeBtn.textContent = 'Ascend for ' + fmt(gain) + ' ✨';
+    }
+  }
+
+  function updateAchGrid() {
+    for (var i = 0; i < ACHIEVEMENTS.length; i++) {
+      var a = ACHIEVEMENTS[i];
+      var el = achGrid.querySelector('[data-id="' + a.id + '"]');
+      if (el) el.classList.toggle('on', !!state.achievements[a.id]);
+    }
+  }
+
+  function checkAchievements() {
+    var unlockedAny = false;
+    for (var i = 0; i < ACHIEVEMENTS.length; i++) {
+      var a = ACHIEVEMENTS[i];
+      if (!state.achievements[a.id] && a.check(state)) {
+        state.achievements[a.id] = true;
+        unlockedAny = true;
+        toast('🏆 ' + a.name, 'achievement');
+        blip(700, 0.09, 'sine', 0.045);
+        setTimeout(function () { blip(1050, 0.14, 'sine', 0.045); }, 90);
+      }
+    }
+    if (unlockedAny) {
+      updateAchGrid();
+      updateNumbers();
+    }
+  }
+
+  // ---------------------------------------------------------------- saving
+  var saveTimer = null;
+  var saveStatusTimer = null;
+
+  function save() {
+    state.lastSeen = Date.now();
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      saveStatus.textContent = 'Saved ✓';
+      clearTimeout(saveStatusTimer);
+      saveStatusTimer = setTimeout(function () { saveStatus.textContent = 'Saved'; }, 1400);
+    } catch (e) {
+      saveStatus.textContent = 'Save failed';
+    }
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 400);
+  }
+
+  // ---------------------------------------------------------------- main loop
+  var lastTick = performance.now();
+  var tickCounter = 0;
+
+  function loop() {
+    var now = performance.now();
+    var dt = Math.min((now - lastTick) / 1000, 1);
+    lastTick = now;
+
+    var gain = getCps() * dt;
+    if (gain > 0) {
+      state.capybaras += gain;
+      state.totalEarned += gain;
+      state.runEarned += gain;
+    }
+
+    // golden capybara timing
+    if (goldenEl) {
+      goldenTtl -= dt;
+      if (goldenTtl <= 0) removeGolden();
+    } else {
+      goldenCooldown -= dt;
+      if (goldenCooldown <= 0) spawnGolden();
+    }
+
+    updateNumbers();
+    checkAchievements();
+
+    if (++tickCounter >= 30) {
+      tickCounter = 0;
+      save();
+    }
+  }
+
+  // ---------------------------------------------------------------- offline earnings
+  function applyOffline() {
+    if (!state.lastSeen) return;
+    var elapsed = (Date.now() - state.lastSeen) / 1000;
+    if (elapsed < 60) return;
+    var capped = Math.min(elapsed, OFFLINE_CAP_SECONDS);
+    var gain = getCps() * capped * OFFLINE_RATE;
+    if (gain < 1) return;
+    state.capybaras += gain;
+    state.totalEarned += gain;
+    state.runEarned += gain;
+    toast('Welcome back! +' + fmt(gain) + ' while you were away', 'golden');
+  }
+
+  // ---------------------------------------------------------------- events
+  capybaraEl.addEventListener('click', function (e) {
+    doClick(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.code !== 'Space' && e.key !== ' ') return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (t && t.tagName === 'BUTTON') return; // let buttons handle their own Space
+    e.preventDefault();
+    doClick();
+  });
+
+  buyToggle.addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    var v = btn.dataset.buy;
+    buyAmount = (v === 'max') ? 'max' : parseInt(v, 10);
+    Array.prototype.forEach.call(buyToggle.children, function (b) {
+      b.classList.toggle('active', b === btn);
+    });
+    updateNumbers();
+  });
+
+  prestigeBtn.addEventListener('click', ascend);
+
+  soundBtn.addEventListener('click', function () {
+    state.sound = !state.sound;
+    soundBtn.textContent = state.sound ? '🔊' : '🔇';
+    soundBtn.title = state.sound ? 'Sound on' : 'Sound off';
+    if (state.sound) blip(620, 0.07, 'sine', 0.04);
+    save();
+  });
+
+  resetBtn.addEventListener('click', function () {
+    if (!window.confirm('Reset everything? This cannot be undone.')) return;
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+    window.location.reload();
+  });
+
+  window.addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) save();
+  });
+
+  // ---------------------------------------------------------------- boot
+  load();
+  applyOffline();
+  buildShop();
+  buildAchGrid();
+  soundBtn.textContent = state.sound ? '🔊' : '🔇';
+  soundBtn.title = state.sound ? 'Sound on' : 'Sound off';
+  updateNumbers();
+  save();
+  setInterval(loop, 100);
+
+  // Small debug handle (harmless, handy for testing).
+  window.game = {
+    state: state,
+    getCps: function () { return getCps(); },
+    getClickPower: function () { return getClickPower(); },
+    spawnGolden: spawnGolden,
+    save: save,
+    fmt: fmt
+  };
+})();
+</script>
+</body>
+</html>
